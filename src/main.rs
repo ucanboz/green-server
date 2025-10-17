@@ -1,46 +1,63 @@
-use axum::{routing::get, Json, Router};
-use rand::Rng;
+use axum::{
+    extract::Extension,
+    routing::get,
+    Json, Router,
+};
 use serde::Serialize;
-use std::net::SocketAddr;
+use std::{
+    net::SocketAddr,
+    sync::{Arc, Mutex},
+};
 use tower_http::services::ServeDir;
 
-// The data structure for our simulated sensor reading.
-// `Serialize` allows us to convert this struct into JSON.
-#[derive(Serialize)]
-struct SensorData {
-    temperature: f32,
-    humidity: f32,
+mod error;
+mod mqtt;
+use error::ServerError;
+use mqtt::spawn_mqtt_listener;
+
+// -------------------------------
+// Shared Data Model
+// -------------------------------
+#[derive(Serialize, Clone)]
+pub struct SensorData {
+    pub temperature: f32,
+    pub humidity: f32,
 }
 
+// -------------------------------
+// Entry Point
+// -------------------------------
 #[tokio::main]
-async fn main() {
-    // Define the application routes.
+async fn main() -> Result<(), ServerError> {
+    // Shared application state
+    let sensor_data = Arc::new(Mutex::new(SensorData {
+        temperature: 0.0,
+        humidity: 0.0,
+    }));
+
+    // Start MQTT listener in background
+    spawn_mqtt_listener(Arc::clone(&sensor_data)).await?;
+
+    // Define routes
     let app = Router::new()
-        // A GET request to "/api/data" will be handled by the `get_sensor_data` function.
         .route("/api/data", get(get_sensor_data))
-        // Serve static files (like index.html and script.js) from the "public" directory.
-        .fallback_service(ServeDir::new("public"));
+        .fallback_service(ServeDir::new("public"))
+        .layer(Extension(sensor_data));
 
-    // Define the address and port the server will listen on.
     let addr = SocketAddr::from(([127, 0, 0, 1], 9002));
-    println!("📡 Listening on http://{}", addr);
+    println!("📡 HTTP server listening on http://{}", addr);
 
-    // Start the server.
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    axum::serve(listener, app).await?;
+    Ok(())
 }
 
-// This function is the handler for the "/api/data" route.
-// It generates random data and returns it as JSON.
-async fn get_sensor_data() -> Json<SensorData> {
-    let mut rng = rand::rng();
-
-    // Simulate sensor readings.
-    let data = SensorData {
-        temperature: rng.random_range(18.0..25.0),
-        humidity: rng.random_range(40.0..60.0),
-    };
-
-    // Return the data as a JSON response.
+// -------------------------------
+// HTTP Route Handlers
+// -------------------------------
+async fn get_sensor_data(
+    Extension(sensor_data): Extension<Arc<Mutex<SensorData>>>,
+) -> Json<SensorData> {
+    let data = sensor_data.lock().unwrap().clone();
     Json(data)
 }
