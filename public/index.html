@@ -1,28 +1,25 @@
 <!DOCTYPE html>
-    <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Simple IoT Dashboard</title>
-        <style>
-            body { font-family: sans-serif; background-color: #f0f2f5; display: grid; place-content: center; height: 100vh; margin: 0; }
-            .dashboard { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
-            h1 { color: #333; }
-            .metric { font-size: 1.5rem; margin: 1rem 0; }
-            .value { font-weight: bold; color: #007bff; }
-        </style>
-    </head>
-    <body>
-        <div class="dashboard">
-            <h1>IoT Sensor Readings</h1>
-            <div class="metric">
-                🌡️ Temperature: <span id="temperature-value" class="value">--</span> °C
-            </div>
-            <div class="metric">
-                💧 Humidity: <span id="humidity-value" class="value">--</span> %
-            </div>
-        </div>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="dashboard">
+    <h1>🌐 IoT Sensor Readings</h1>
 
-        <script src="/script.js"></script>
-    </body>
+    <div class="metric">
+      🌡️ Temperature: <span id="temperature-value" class="value">--</span> °C
+    </div>
+    <div class="metric">
+      💧 Humidity: <span id="humidity-value" class="value">--</span> %
+    </div>
+
+    <footer>Live IoT Monitor</footer>
+  </div>
+
+  <script src="/script.js"></script>
+</body>
 </html>

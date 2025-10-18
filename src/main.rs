@@ -44,7 +44,7 @@ async fn main() -> Result<(), ServerError> {
         .fallback_service(ServeDir::new("public"))
         .layer(Extension(sensor_data));
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], 9002));
+    let addr = SocketAddr::from(([0, 0, 0, 0], 9002));
     println!("📡 HTTP server listening on http://{}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
