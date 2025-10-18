@@ -1,5 +1,5 @@
 // ====== CONFIGURATION ======
-const SIMULATE_DATA = true;
+const SIMULATE_DATA = false;
 const API_URL = "/api";
 const MAX_CHART_POINTS = 30; // Max data points to show
 

@@ -1,7 +1,7 @@
 /* ====== MODERN RESET & ROOT VARIABLES ====== */
 :root {
-  --bg-dark: #111827;
-  --bg-surface: #1f2937;
+  --bg-dark: #0d1117;
+  --bg-surface: #161b22;
   --border-color: #374151;
   --text-primary: #f9fafb;
   --text-secondary: #9ca3b0;
@@ -146,18 +146,6 @@ nav span {
   justify-content: space-between;
   margin-top: auto; /* Pushes this to the bottom of the card */
   padding-top: 0.5rem; /* Space from label */
-}
-
-.gauge-track {
-  width: 12px;
-  height: 60px; /* Taller gauge */
-  background-color: var(--bg-dark);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end; /* Fills from bottom */
-  overflow: hidden;
 }
 
 
