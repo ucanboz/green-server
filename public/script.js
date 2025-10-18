@@ -132,12 +132,13 @@ setInterval(updateDashboard, 3000);
 
 // subscribe to server-sent settings updates
 const es = new EventSource('/api/updates');
+es.addEventListener('open', () => console.log('SSE connected'));
+es.addEventListener('error', (e) => console.error('SSE error', e));
 es.addEventListener('message', (ev) => {
   try {
     const s = JSON.parse(ev.data);
     thresholdInput.value = s.min_moisture;
     autoToggle.checked = !!s.irrigation_enabled;
-    // optionally show a small toast or highlight
   } catch (e) {
     console.warn('bad settings event', e);
   }

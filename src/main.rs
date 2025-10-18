@@ -34,10 +34,10 @@ struct IncomingPayload {
     irrigation_enabled: Option<bool>,
 }
 
-#[derive(Serialize, Deserialize, Clone)]
-struct Settings {
-    min_moisture: f32,
-    irrigation_enabled: bool,
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Settings {
+    pub min_moisture: f32,
+    pub irrigation_enabled: bool,
 }
 
 #[derive(Clone)]
@@ -65,11 +65,15 @@ async fn main() -> Result<(), ServerError> {
         irrigation_enabled: false,
     }));
 
-    // Start MQTT listener in background and get command sender
-    let mqtt_tx = spawn_mqtt_listener(Arc::clone(&sensor_data)).await?;
+    // create broadcast channel BEFORE spawning mqtt
+    let (settings_tx, _) = tokio::sync::broadcast::channel::<Settings>(16);
 
-    // broadcast channel for settings updates (small ring buffer)
-    let (settings_tx, _) = broadcast::channel::<Settings>(16);
+    // pass settings and channel into spawn_mqtt_listener
+    let mqtt_tx = spawn_mqtt_listener(
+        Arc::clone(&sensor_data),
+        Arc::clone(&settings),
+        settings_tx.clone(),
+    ).await?;
 
     let state = AppState {
         sensor_data: Arc::clone(&sensor_data),
@@ -137,7 +141,7 @@ async fn handle_incoming_data(
     };
 
     // broadcast the new settings (ignore send error when no listeners)
-    let _ = state.settings_tx.send(new_settings.clone());
+    // let _ = state.settings_tx.send(new_settings.clone());
 
     Ok(Json(new_settings))
 }
