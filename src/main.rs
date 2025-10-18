@@ -26,6 +26,7 @@ pub struct SensorData {
     pub temperature: f32,
     pub humidity: f32,
     pub soil_moisture: f32,
+    pub water_level: f32,
 }
 
 #[derive(Deserialize)]
@@ -58,6 +59,7 @@ async fn main() -> Result<(), ServerError> {
         temperature: 0.0,
         humidity: 0.0,
         soil_moisture: 0.0,
+        water_level: 0.0,
     }));
 
     let settings = Arc::new(RwLock::new(Settings {

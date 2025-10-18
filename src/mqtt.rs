@@ -20,6 +20,7 @@ pub type CmdSender = UnboundedSender<MqttCommand>;
 const TEMP_TOPIC: &str = "sensor/temperature";
 const HUMID_TOPIC: &str = "sensor/humidity";
 const SOIL_MOISTURE_TOPIC: &str = "sensor/soil_moisture";
+const WATER_LEVEL_TOPIC: &str = "sensor/water_level";
 const SETTINGS_MIN_MOISTURE_TOPIC: &str = "settings/min_moisture";
 const SETTINGS_IRRIGATION_TOPIC: &str = "settings/irrigation_enabled";
 const ACT_SETTINGS_TOPIC: &str = "settings/actuate";
@@ -49,6 +50,7 @@ pub async fn spawn_mqtt_listener(
             let _ = client.subscribe(TEMP_TOPIC, QoS::AtMostOnce).await;
             let _ = client.subscribe(HUMID_TOPIC, QoS::AtMostOnce).await;
             let _ = client.subscribe(SOIL_MOISTURE_TOPIC, QoS::AtMostOnce).await;
+            let _ = client.subscribe(WATER_LEVEL_TOPIC, QoS::AtMostOnce).await;
             let _ = client.subscribe(SETTINGS_MIN_MOISTURE_TOPIC, QoS::AtMostOnce).await;
             let _ = client.subscribe(SETTINGS_IRRIGATION_TOPIC, QoS::AtMostOnce).await;
             let _ = client.subscribe(ACT_SETTINGS_TOPIC, QoS::AtMostOnce).await;
@@ -80,12 +82,17 @@ pub async fn spawn_mqtt_listener(
                                             d.soil_moisture = v;
                                         }
                                     }
+                                    WATER_LEVEL_TOPIC => {
+                                        if let Ok(v) = payload.parse::<f32>() {
+                                            let mut d = sensor_data_task.write().await;
+                                            d.water_level = v;
+                                        }
+                                    }
                                     // device published individual setting topics -> keep in sync
                                     SETTINGS_MIN_MOISTURE_TOPIC => {
                                         if let Ok(v) = payload.parse::<f32>() {
                                             let mut s = settings_task.write().await;
                                             s.min_moisture = v;
-                                            // removed broadcast here per request
                                         }
                                     }
                                     SETTINGS_IRRIGATION_TOPIC => {
@@ -94,7 +101,6 @@ pub async fn spawn_mqtt_listener(
                                         if let Some(b) = parsed_bool {
                                             let mut s = settings_task.write().await;
                                             s.irrigation_enabled = b;
-                                            // removed broadcast here per request
                                         }
                                     }
                                     // actuation topic: device confirms it applied settings
