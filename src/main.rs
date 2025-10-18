@@ -1,13 +1,17 @@
 use axum::{
     extract::State,
     http::StatusCode,
+    response::sse::{Event, Sse},
     routing::{get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use std::{net::SocketAddr, sync::Arc};
-use tokio::sync::RwLock;
+use std::{convert::Infallible, net::SocketAddr, sync::Arc};
+use tokio::sync::{broadcast, RwLock};
+use tokio_stream::wrappers::BroadcastStream;
+use futures_util::StreamExt;
 use tower_http::services::ServeDir;
+use futures::stream::Stream;
 
 mod error;
 mod mqtt;
@@ -27,11 +31,13 @@ pub struct SensorData {
 #[derive(Deserialize)]
 struct IncomingPayload {
     min_moisture: Option<f32>,
+    irrigation_enabled: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 struct Settings {
     min_moisture: f32,
+    irrigation_enabled: bool,
 }
 
 #[derive(Clone)]
@@ -39,6 +45,7 @@ struct AppState {
     sensor_data: Arc<RwLock<SensorData>>,
     settings: Arc<RwLock<Settings>>,
     mqtt_cmd_sender: Option<CmdSender>,
+    settings_tx: broadcast::Sender<Settings>,
 }
 
 // -------------------------------
@@ -53,21 +60,30 @@ async fn main() -> Result<(), ServerError> {
         soil_moisture: 0.0,
     }));
 
-    let settings = Arc::new(RwLock::new(Settings { min_moisture: 30.0 }));
+    let settings = Arc::new(RwLock::new(Settings {
+        min_moisture: 30.0,
+        irrigation_enabled: false,
+    }));
 
     // Start MQTT listener in background and get command sender
     let mqtt_tx = spawn_mqtt_listener(Arc::clone(&sensor_data)).await?;
+
+    // broadcast channel for settings updates (small ring buffer)
+    let (settings_tx, _) = broadcast::channel::<Settings>(16);
 
     let state = AppState {
         sensor_data: Arc::clone(&sensor_data),
         settings: Arc::clone(&settings),
         mqtt_cmd_sender: Some(mqtt_tx),
+        settings_tx,
     };
 
     // Define routes and attach typed state
     let app = Router::new()
         .route("/api/data", get(get_sensor_data))
+        .route("/api/settings", get(get_settings))
         .route("/api/din", post(handle_incoming_data))
+        .route("/api/updates", get(sse_updates)) // SSE endpoint
         .fallback_service(ServeDir::new("public"))
         .with_state(Arc::new(state));
 
@@ -82,11 +98,14 @@ async fn main() -> Result<(), ServerError> {
 // -------------------------------
 // HTTP Route Handlers
 // -------------------------------
-async fn get_sensor_data(
-    State(state): State<Arc<AppState>>,
-) -> Json<SensorData> {
+async fn get_sensor_data(State(state): State<Arc<AppState>>) -> Json<SensorData> {
     let data = state.sensor_data.read().await.clone();
     Json(data)
+}
+
+async fn get_settings(State(state): State<Arc<AppState>>) -> Json<Settings> {
+    let s = state.settings.read().await.clone();
+    Json(s)
 }
 
 async fn handle_incoming_data(
@@ -99,17 +118,43 @@ async fn handle_incoming_data(
         }
     }
 
-    {
+    // update settings and capture the new value while holding the lock
+    let new_settings = {
         let mut s = state.settings.write().await;
         if let Some(v) = payload.min_moisture {
             s.min_moisture = v;
-            // publish to MQTT if sender exists (fire-and-forget)
             if let Some(tx) = &state.mqtt_cmd_sender {
                 let _ = tx.send(mqtt::MqttCommand::SetMinMoisture(v));
             }
         }
-    }
+        if let Some(enabled) = payload.irrigation_enabled {
+            s.irrigation_enabled = enabled;
+            if let Some(tx) = &state.mqtt_cmd_sender {
+                let _ = tx.send(mqtt::MqttCommand::SetIrrigationEnabled(enabled));
+            }
+        }
+        s.clone() // clone while still holding the lock
+    };
 
-    let s = state.settings.read().await.clone();
-    Ok(Json(s))
+    // broadcast the new settings (ignore send error when no listeners)
+    let _ = state.settings_tx.send(new_settings.clone());
+
+    Ok(Json(new_settings))
+}
+
+// SSE handler
+async fn sse_updates(
+    State(state): State<Arc<AppState>>,
+) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    let rx = state.settings_tx.subscribe();
+    let stream = BroadcastStream::new(rx).filter_map(|res| async move {
+        match res {
+            Ok(s) => {
+                let json = serde_json::to_string(&s).ok()?;
+                Some(Ok(Event::default().data(json)))
+            }
+            Err(_) => None,
+        }
+    });
+    Sse::new(stream)
 }

@@ -85,11 +85,18 @@ h1 {
 /* Settings */
 .settings {
   margin-top: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .settings label {
   font-weight: 500;
   margin-right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
 }
 
 .settings input {
@@ -124,4 +131,88 @@ footer {
   font-size: 0.85rem;
   color: #555;
   opacity: 0.8;
+}
+
+/* Fancy toggle switch */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+}
+
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.track {
+  --w: 56px;
+  --h: 30px;
+  --pad: 3px;
+  width: var(--w);
+  height: var(--h);
+  background: linear-gradient(180deg, #e6eefc 0%, #f5fbff 100%);
+  border-radius: 999px;
+  padding: var(--pad);
+  display: inline-block;
+  position: relative;
+  transition: background 220ms ease, box-shadow 220ms ease;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 4px 12px rgba(2,6,23,0.06);
+}
+
+.track::before,
+.track::after {
+  content: "💧";
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  opacity: 0.45;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+.track::before { left: 8px; }
+.track::after  { right: 8px; opacity: 0; }
+
+.thumb {
+  width: calc(var(--h) - var(--pad) * 2);
+  height: calc(var(--h) - var(--pad) * 2);
+  background: linear-gradient(180deg,#ffffff,#f1f5f9);
+  border-radius: 50%;
+  display: block;
+  box-shadow: 0 6px 14px rgba(2,6,23,0.12);
+  transform: translateX(0);
+  transition: transform 240ms cubic-bezier(.2,.9,.2,1), box-shadow 200ms;
+}
+
+/* checked state */
+.toggle input:checked + .track {
+  background: linear-gradient(90deg, #34d399 0%, #60a5fa 100%);
+  box-shadow: 0 6px 18px rgba(34,197,94,0.12);
+}
+.toggle input:checked + .track .thumb {
+  transform: translateX(26px);
+  box-shadow: 0 10px 22px rgba(34,197,94,0.16);
+}
+.toggle input:checked + .track::after { opacity: 0.75; }
+.toggle input:checked + .track::before { opacity: 0; }
+
+.toggle input:focus-visible + .track {
+  box-shadow: 0 0 0 4px rgba(96,165,250,0.16);
+}
+
+.toggle-text {
+  font-weight: 600;
+  color: #264653;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 480px) {
+  .track { --w: 48px; --h: 26px; }
+  .toggle input:checked + .track .thumb { transform: translateX(20px); }
 }

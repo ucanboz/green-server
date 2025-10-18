@@ -4,6 +4,7 @@ const humDisplay = document.getElementById('humidity-value');
 const moistDisplay = document.getElementById('moisture-value');
 const thresholdInput = document.getElementById('moisture-threshold');
 const thresholdButton = document.getElementById('set-threshold');
+const autoToggle = document.getElementById('auto-watering-toggle');
 const chartCtx = document.getElementById('sensorChart');
 
 // ====== CHART INITIALIZATION ======
@@ -49,24 +50,14 @@ const sensorChart = new Chart(chartCtx, {
 // ====== UPDATE FUNCTION ======
 async function updateDashboard() {
   try {
-    // Fetch live data from your backend
     const response = await fetch('/api/data');
-    if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`);
-    }
-
-    // Parse JSON response
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
 
-    // Expecting your backend to send:
-    // { temperature: <num>, humidity: <num>, soil_moisture: <num> }
-
-    // Update text values
     tempDisplay.textContent = `${data.temperature.toFixed(1)} °C`;
     humDisplay.textContent = `${data.humidity.toFixed(1)} %`;
     moistDisplay.textContent = `${data.soil_moisture.toFixed(1)} %`;
 
-    // Update chart
     const maxPoints = 20;
     sensorChart.data.labels.push('');
     if (sensorChart.data.labels.length > maxPoints) sensorChart.data.labels.shift();
@@ -74,45 +65,80 @@ async function updateDashboard() {
     sensorChart.data.datasets[0].data.push(data.temperature);
     sensorChart.data.datasets[1].data.push(data.humidity);
     sensorChart.data.datasets[2].data.push(data.soil_moisture);
-
     sensorChart.data.datasets.forEach(ds => {
       if (ds.data.length > maxPoints) ds.data.shift();
     });
-
     sensorChart.update();
-
   } catch (error) {
     console.error("Could not fetch sensor data:", error);
+  }
+}
+
+// send settings payload helper
+async function sendSettings(payload) {
+  try {
+    const res = await fetch('/api/din', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return res.ok;
+  } catch (err) {
+    console.error('Error sending settings:', err);
+    return false;
   }
 }
 
 // ====== THRESHOLD SENDER ======
 thresholdButton.addEventListener('click', async () => {
   const thresholdValue = parseFloat(thresholdInput.value);
-
   if (isNaN(thresholdValue) || thresholdValue < 0 || thresholdValue > 100) {
     alert('Please enter a valid value between 0 and 100.');
     return;
   }
+  const ok = await sendSettings({ min_moisture: thresholdValue });
+  if (ok) alert(`✅ Minimum soil moisture set to ${thresholdValue}%`);
+  else alert('❌ Failed to send threshold to server.');
+});
 
-  try {
-    const res = await fetch('/api/din', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ min_moisture: thresholdValue })
-    });
-
-    if (res.ok) {
-      alert(`✅ Minimum soil moisture set to ${thresholdValue}%`);
-    } else {
-      alert('❌ Failed to send threshold to server.');
-    }
-  } catch (err) {
-    console.error('Error sending threshold:', err);
-    alert('⚠️ Network error sending threshold.');
+// ====== AUTO TOGGLE SENDER ======
+autoToggle.addEventListener('change', async () => {
+  const enabled = autoToggle.checked;
+  const ok = await sendSettings({ irrigation_enabled: enabled });
+  if (!ok) {
+    alert('❌ Failed to update auto-watering state.');
+    // revert toggle on failure
+    autoToggle.checked = !enabled;
   }
 });
 
+// ====== INITIAL SETTINGS LOAD ======
+async function loadSettings() {
+  try {
+    const res = await fetch('/api/settings');
+    if (!res.ok) return;
+    const s = await res.json();
+    thresholdInput.value = s.min_moisture;
+    autoToggle.checked = !!s.irrigation_enabled;
+  } catch (e) {
+    console.warn('Failed to load settings', e);
+  }
+}
+
 // ====== AUTO UPDATE ======
+loadSettings();
 updateDashboard();
 setInterval(updateDashboard, 3000);
+
+// subscribe to server-sent settings updates
+const es = new EventSource('/api/updates');
+es.addEventListener('message', (ev) => {
+  try {
+    const s = JSON.parse(ev.data);
+    thresholdInput.value = s.min_moisture;
+    autoToggle.checked = !!s.irrigation_enabled;
+    // optionally show a small toast or highlight
+  } catch (e) {
+    console.warn('bad settings event', e);
+  }
+});

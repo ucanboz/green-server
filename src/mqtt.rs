@@ -9,6 +9,7 @@ use tokio::{
 #[derive(Debug)]
 pub enum MqttCommand {
     SetMinMoisture(f32),
+    SetIrrigationEnabled(bool),
 }
 
 pub type CmdSender = UnboundedSender<MqttCommand>;
@@ -18,6 +19,7 @@ const TEMP_TOPIC: &str = "sensor/temperature";
 const HUMID_TOPIC: &str = "sensor/humidity";
 const SOIL_MOISTURE_TOPIC: &str = "sensor/soil_moisture";
 const SETTINGS_MIN_MOISTURE_TOPIC: &str = "settings/min_moisture";
+const SETTINGS_IRRIGATION_TOPIC: &str = "settings/irrigation_enabled";
 
 /// Spawn a background MQTT listener task.
 /// The task updates `sensor_data` on incoming sensor messages and
@@ -82,6 +84,12 @@ pub async fn spawn_mqtt_listener(
                                 // fire-and-forget publish; log on error
                                 if let Err(e) = client.publish(SETTINGS_MIN_MOISTURE_TOPIC, QoS::AtLeastOnce, false, payload).await {
                                     eprintln!("⚠️ Failed to publish min_moisture: {:?}", e);
+                                }
+                            }
+                            Some(MqttCommand::SetIrrigationEnabled(enabled)) => {
+                                let payload = enabled.to_string(); // "true"/"false"
+                                if let Err(e) = client.publish(SETTINGS_IRRIGATION_TOPIC, QoS::AtLeastOnce, false, payload).await {
+                                    eprintln!("⚠️ Failed to publish irrigation_enabled: {:?}", e);
                                 }
                             }
                             None => {
