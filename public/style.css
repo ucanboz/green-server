@@ -100,6 +100,13 @@ nav span {
   min-height: 140px; /* Consistent height */
 }
 
+.metric-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent-green);
+  box-shadow: 0 10px 15px -3px rgba(34, 197, 94, 0.1),
+    0 4px 6px -4px rgba(34, 197, 94, 0.1);
+}
+
 /* Dynamic warning state */
 .metric-card.is-low {
   border-color: var(--accent-red);
@@ -147,7 +154,6 @@ nav span {
   margin-top: auto; /* Pushes this to the bottom of the card */
   padding-top: 0.5rem; /* Space from label */
 }
-
 
 /* ====== CHART ====== */
 .chart-container {

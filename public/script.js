@@ -1,5 +1,5 @@
 // ====== CONFIGURATION ======
-const SIMULATE_DATA = false;
+const SIMULATE_DATA = true;
 const API_URL = "/api";
 const MAX_CHART_POINTS = 30; // Max data points to show
 
@@ -22,7 +22,7 @@ let isInitialLoad = true;
 const chartData = {
   datasets: [
     {
-      label: "Temperature (°C)",
+      label: " Temperature (°C) ",
       borderColor: "#ef4444",
       data: [],
       fill: false,
@@ -31,7 +31,7 @@ const chartData = {
       pointRadius: 0,
     },
     {
-      label: "Humidity (%)",
+      label: " Humidity (%) ",
       borderColor: "#3b82f6",
       data: [],
       fill: false,
@@ -40,7 +40,7 @@ const chartData = {
       pointRadius: 0,
     },
     {
-      label: "Soil Moisture (%)",
+      label: " Soil Moisture (%) ",
       borderColor: "#22c55e",
       data: [],
       fill: false,
