@@ -1,25 +1,49 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IoT Dashboard</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
   <div class="dashboard">
-    <h1>🌐 IoT Sensor Readings</h1>
+    <h1>🌐 IoT Sensor Dashboard</h1>
 
-    <div class="metric">
-      🌡️ Temperature: <span id="temperature-value" class="value">--</span> °C
+    <div class="metrics">
+      <div class="metric-card">
+        <div class="icon">🌡️</div>
+        <div class="label">Temperature</div>
+        <div class="value" id="temperature-value">-- °C</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="icon">💧</div>
+        <div class="label">Humidity</div>
+        <div class="value" id="humidity-value">-- %</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="icon">🌱</div>
+        <div class="label">Soil Moisture</div>
+        <div class="value" id="moisture-value">-- %</div>
+      </div>
     </div>
-    <div class="metric">
-      💧 Humidity: <span id="humidity-value" class="value">--</span> %
+
+    <div class="settings">
+      <label for="moisture-threshold">⚙️ Min Soil Moisture:</label>
+      <input type="number" id="moisture-threshold" min="0" max="100" placeholder="Enter %" />
+      <button id="set-threshold">Set</button>
+    </div>
+
+    <div class="chart-container">
+      <canvas id="sensorChart"></canvas>
     </div>
 
     <footer>Live IoT Monitor</footer>
   </div>
 
-  <script src="/script.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>
