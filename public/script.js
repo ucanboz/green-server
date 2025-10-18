@@ -104,13 +104,26 @@ thresholdButton.addEventListener('click', async () => {
 // ====== AUTO TOGGLE SENDER ======
 autoToggle.addEventListener('change', async () => {
   const enabled = autoToggle.checked;
+  setToggleState(enabled);
+});
+
+// keep sensorChart responsive on orientation/resize
+function safeResizeChart() {
+  try { sensorChart.resize(); } catch (e) { /* ignore */ }
+}
+window.addEventListener('resize', safeResizeChart);
+window.addEventListener('orientationchange', () => setTimeout(safeResizeChart, 250));
+
+// small UX: disable UI while waiting for server response to avoid spuriously toggling
+async function setToggleState(enabled) {
+  autoToggle.disabled = true;
   const ok = await sendSettings({ irrigation_enabled: enabled });
+  autoToggle.disabled = false;
   if (!ok) {
     alert('❌ Failed to update auto-watering state.');
-    // revert toggle on failure
-    autoToggle.checked = !enabled;
+    autoToggle.checked = !enabled; // revert
   }
-});
+}
 
 // ====== INITIAL SETTINGS LOAD ======
 async function loadSettings() {
