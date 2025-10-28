@@ -1,5 +1,4 @@
 // ====== CONFIGURATION ======
-const SIMULATE_DATA = false;
 const API_URL = "/api";
 const MAX_CHART_POINTS = 30; // Max data points to show
 
@@ -252,12 +251,6 @@ function simulateLoadSettings() {
   checkSoilMoistureWarning();
 }
 
-async function simulateSendSettings(payload) {
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  console.log("Simulated settings send:", payload);
-  return Math.random() > 0.1;
-}
-
 // ====== EVENT LISTENERS ======
 thresholdInput.addEventListener("input", () => {
   thresholdValueDisplay.textContent = `${thresholdInput.value} %`;
@@ -268,11 +261,8 @@ thresholdInput.addEventListener("change", async () => {
   const payload = { min_moisture: thresholdValue };
 
   thresholdInput.disabled = true; // Disable during send
-  const ok = SIMULATE_DATA
-    ? await simulateSendSettings(payload)
-    : await sendSettings(payload);
 
-  if (ok) {
+  if (sendSettings(payload)) {
     showToast(`Minimum soil moisture set to ${thresholdValue}%`, "success");
   } else {
     showToast("Failed to send threshold to server.", "error");
@@ -287,11 +277,7 @@ autoToggle.addEventListener("change", async () => {
   autoToggle.disabled = true;
   const payload = { irrigation_enabled: enabled };
 
-  const ok = SIMULATE_DATA
-    ? await simulateSendSettings(payload)
-    : await sendSettings(payload);
-
-  if (ok) {
+  if (sendSettings(payload)) {
     showToast(`Auto-watering ${enabled ? "enabled" : "disabled"}`, "success");
   } else {
     showToast("Failed to update auto-watering state.", "error");
@@ -306,39 +292,33 @@ function initializeDashboard() {
   document.body.classList.add("is-loading");
   thresholdInput.disabled = true;
   autoToggle.disabled = true;
+ 
+  console.log("Dashboard running in live mode.");
+  loadSettings();
+  fetchSensorData();
+  setInterval(fetchSensorData, 3000);
 
-  if (SIMULATE_DATA) {
-    console.log("Dashboard running in simulation mode.");
-    simulateLoadSettings();
-    simulateDataUpdate();
-    setInterval(simulateDataUpdate, 3000);
-  } else {
-    console.log("Dashboard running in live mode.");
-    loadSettings();
-    fetchSensorData();
-    setInterval(fetchSensorData, 3000);
-
-    // Subscribe to server-sent settings updates
-    try {
-      const es = new EventSource(`${API_URL}/updates`);
-      es.addEventListener("open", () => console.log("SSE connected"));
-      es.addEventListener("error", (e) => console.error("SSE error", e));
-      es.addEventListener("message", (ev) => {
-        try {
-          const s = JSON.parse(ev.data);
-          thresholdInput.value = s.min_moisture;
-          thresholdValueDisplay.textContent = `${s.min_moisture} %`;
-          autoToggle.checked = !!s.irrigation_enabled;
-          checkSoilMoistureWarning();
-          showToast("Settings updated from server!", "success");
-        } catch (e) {
-          console.warn("Bad settings event", e);
-        }
-      });
-    } catch (e) {
-      console.error("Could not initialize Server-Sent Events", e);
-    }
+  // Subscribe to server-sent settings updates
+  try {
+    const es = new EventSource(`${API_URL}/updates`);
+    es.addEventListener("open", () => console.log("SSE connected"));
+    es.addEventListener("error", (e) => console.error("SSE error", e));
+    es.addEventListener("message", (ev) => {
+      try {
+        const s = JSON.parse(ev.data);
+        thresholdInput.value = s.min_moisture;
+        thresholdValueDisplay.textContent = `${s.min_moisture} %`;
+        autoToggle.checked = !!s.irrigation_enabled;
+        checkSoilMoistureWarning();
+        showToast("Settings updated from server!", "success");
+      } catch (e) {
+        console.warn("Bad settings event", e);
+      }
+    });
+  } catch (e) {
+    console.error("Could not initialize Server-Sent Events", e);
   }
+  
 }
 
 // Boot up
