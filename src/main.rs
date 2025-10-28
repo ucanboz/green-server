@@ -7,11 +7,16 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::{convert::Infallible, net::SocketAddr, sync::Arc};
-use tokio::sync::{broadcast, RwLock};
+use tokio::{
+    sync::{broadcast, RwLock},
+    net::UdpSocket,
+    task,
+};
 use tokio_stream::wrappers::BroadcastStream;
 use futures_util::StreamExt;
 use tower_http::services::ServeDir;
 use futures::stream::Stream;
+use local_ip_address::local_ip;
 
 mod error;
 mod mqtt;
@@ -76,6 +81,13 @@ async fn main() -> Result<(), ServerError> {
         Arc::clone(&settings),
         settings_tx.clone(),
     ).await?;
+
+        // Spawn UDP discovery responder in the background
+    task::spawn(async move {
+        if let Err(e) = run_udp_discovery().await {
+            eprintln!("UDP discovery failed: {}", e);
+        }
+    });
 
     let state = AppState {
         sensor_data: Arc::clone(&sensor_data),
@@ -163,4 +175,29 @@ async fn sse_updates(
         }
     });
     Sse::new(stream)
+}
+
+
+async fn run_udp_discovery() -> anyhow::Result<()> {
+    const PORT: u16 = 4210;
+
+    let socket = UdpSocket::bind(("0.0.0.0", PORT)).await?;
+    socket.set_broadcast(true)?;
+    println!("📡 UDP discovery responder active on port {}", PORT);
+
+    let mut buf = [0u8; 512];
+
+    loop {
+        let (len, src) = socket.recv_from(&mut buf).await?;
+        let msg = String::from_utf8_lossy(&buf[..len]).trim().to_string();
+        println!("📥 Received '{}' from {}", msg, src);
+
+        if msg == "DISCOVER_MQTT" {
+            // Get local IP (LAN address)
+            let ip = local_ip().unwrap_or_else(|_| "127.0.0.1".parse().unwrap());
+            let reply = format!("MQTT_BROKER_IP:{}", ip);
+            socket.send_to(reply.as_bytes(), &src).await?;
+            println!("📤 Replied '{}' to {}", reply, src);
+        }
+    }
 }

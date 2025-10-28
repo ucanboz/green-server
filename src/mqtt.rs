@@ -1,6 +1,5 @@
 use crate::{error::ServerError, SensorData};
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
-use serde_json;
 use std::time::Duration;
 use std::sync::Arc;
 use tokio::{
@@ -23,7 +22,11 @@ const SOIL_MOISTURE_TOPIC: &str = "sensor/soil_moisture";
 const WATER_LEVEL_TOPIC: &str = "sensor/water_level";
 const SETTINGS_MIN_MOISTURE_TOPIC: &str = "settings/min_moisture";
 const SETTINGS_IRRIGATION_TOPIC: &str = "settings/irrigation_enabled";
-const ACT_SETTINGS_TOPIC: &str = "settings/actuate";
+const ACT_SETTINGS_TOPIC: &str = "settings/act/#";
+
+// MQTT topics for actuation confirmation
+const ACT_IRRIGATION_TOPIC: &str = "settings/act/irrigation_enabled";
+const ACT_MIN_MOISTURE_TOPIC: &str = "settings/act/min_moisture";
 
 /// Spawn a background MQTT listener task.
 /// Now accepts settings and a broadcast sender so incoming device state updates
@@ -62,6 +65,7 @@ pub async fn spawn_mqtt_listener(
                         match ev {
                             Ok(Event::Incoming(Incoming::Publish(publish))) => {
                                 let payload = String::from_utf8_lossy(&publish.payload).to_string();
+                                // println!("mqtt: received message on topic: {} with payload: {}", publish.topic, payload);
 
                                 match publish.topic.as_str() {
                                     TEMP_TOPIC => {
@@ -103,63 +107,35 @@ pub async fn spawn_mqtt_listener(
                                             s.irrigation_enabled = b;
                                         }
                                     }
-                                    // actuation topic: device confirms it applied settings
-                                    ACT_SETTINGS_TOPIC => {
-                                        println!("mqtt: received ACT_SETTINGS payload: {}", payload);
+                                    // Handle actual settings updates from devices
 
-                                        // lightweight partial struct to accept missing fields
-                                        #[derive(serde::Deserialize)]
-                                        struct PartialSettings {
-                                            min_moisture: Option<f32>,
-                                            irrigation_enabled: Option<bool>,
-                                        }
-
-                                        // try parsing partial JSON first
-                                        if let Ok(partial) = serde_json::from_str::<PartialSettings>(&payload) {
-                                            let eps = 0.001_f32;
-                                            let mut updated = false;
+                                    ACT_IRRIGATION_TOPIC => {
+                                        let lower = payload.trim().to_lowercase();
+                                        let parsed_bool = if lower == "true" { Some(true) } else if lower == "false" { Some(false) } else { None };
+                                        // println!("mqtt: received ACT_SETTINGS irrigation_enabled payload: {}", payload);
+                                        if let Some(b) = parsed_bool {
                                             let mut s = settings_task.write().await;
-
-                                            if let Some(m) = partial.min_moisture {
-                                                if (m - s.min_moisture).abs() > eps {
-                                                    s.min_moisture = m;
-                                                    updated = true;
-                                                }
-                                            }
-
-                                            if let Some(b) = partial.irrigation_enabled {
-                                                if b != s.irrigation_enabled {
-                                                    s.irrigation_enabled = b;
-                                                    updated = true;
-                                                }
-                                            }
-
-                                            if updated {
-                                                if let Err(e) = settings_tx_task.send(s.clone()) {
-                                                    eprintln!("mqtt: broadcast send error (no receivers): {:?}", e);
-                                                } else {
-                                                    println!("mqtt: broadcasted settings: {:?}", s);
-                                                }
+                                            s.irrigation_enabled = b;
+                                            if let Err(e) = settings_tx_task.send(s.clone()) {
+                                                eprintln!("mqtt: broadcast send error (no receivers): {:?}", e);
                                             } else {
-                                                println!("mqtt: ACT_SETTINGS provided no changes");
+                                                println!("mqtt: broadcasted irrigation_enabled from ACT_SETTINGS: {}", b);
                                             }
-                                        } else if let Ok(v) = payload.parse::<f32>() {
-                                            // numeric fallback: single min_moisture value
-                                            let mut s = settings_task.write().await;
-                                            if (v - s.min_moisture).abs() > 0.001 {
-                                                s.min_moisture = v;
-                                                if let Err(e) = settings_tx_task.send(s.clone()) {
-                                                    eprintln!("mqtt: broadcast send error (no receivers): {:?}", e);
-                                                } else {
-                                                    println!("mqtt: broadcasted min_moisture: {}", v);
-                                                }
-                                            } else {
-                                                println!("mqtt: received min_moisture equals current value; no update");
-                                            }
-                                        } else {
-                                            eprintln!("mqtt: ACT_SETTINGS payload unrecognized: {}", payload);
                                         }
                                     }
+
+                                    ACT_MIN_MOISTURE_TOPIC => {
+                                        if let Ok(v) = payload.parse::<f32>() {
+                                            let mut s = settings_task.write().await;
+                                            s.min_moisture = v;
+                                            if let Err(e) = settings_tx_task.send(s.clone()) {
+                                                eprintln!("mqtt: broadcast send error (no receivers): {:?}", e);
+                                            } else {
+                                                println!("mqtt: broadcasted min_moisture from ACT_SETTINGS: {}", v);
+                                            }
+                                        }
+                                    }
+                                    // ignore the default case for now
                                     _ => {}
                                 }
                             }
