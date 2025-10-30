@@ -20,8 +20,8 @@ const TEMP_TOPIC: &str = "sensor/temperature";
 const HUMID_TOPIC: &str = "sensor/humidity";
 const SOIL_MOISTURE_TOPIC: &str = "sensor/soil_moisture";
 const WATER_LEVEL_TOPIC: &str = "sensor/water_level";
-const SETTINGS_MIN_MOISTURE_TOPIC: &str = "settings/min_moisture";
-const SETTINGS_IRRIGATION_TOPIC: &str = "settings/irrigation_enabled";
+const SETTINGS_MIN_MOISTURE_TOPIC: &str = "settings/set/min_moisture";
+const SETTINGS_IRRIGATION_TOPIC: &str = "settings/set/irrigation_enabled";
 const ACT_SETTINGS_TOPIC: &str = "settings/act/#";
 
 // MQTT topics for actuation confirmation
