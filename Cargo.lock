@@ -382,6 +382,7 @@ dependencies = [
  "anyhow",
  "axum",
  "axum-core",
+ "bindgen",
  "futures",
  "futures-util",
  "local-ip-address",
